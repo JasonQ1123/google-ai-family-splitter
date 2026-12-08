@@ -1,0 +1,101 @@
+<div align="center">
+  <img src="docs/images/icon.png" width="96" height="96" alt="Google AI Family Splitter Logo" />
+  <h1>Google AI Ultra 家庭组拼车分账计算器</h1>
+  <p>基于 Google 官方定价锚定、付款日历史汇率自动查询与 CC Switch 用量统计的零依赖 Windows 桌面分账工具</p>
+</div>
+
+---
+
+## ✨ 核心特性
+
+- **🎯 官方定价锚定分账**：支持 **Google AI Ultra 5x ($99.99/月)** 与 **Ultra 20x ($199.99/月)**，按官方规则将固定底费与算力浮动池科学拆分，并支持 `1 ~ 6` 人动态拼车。
+- **💱 付款日历史汇率自动查询**：内置免 Key 双公共接口兜底（`jsDelivr` CDN + `Frankfurter` 欧洲央行），选择付款日期即可一键拉取当日 `USD → CNY` 汇率；离线时支持手动输入。
+- **💴 按实付人民币总价拆平**：若账单包含州税或使用礼品卡折扣，可勾选「按实付人民币总价结算」，程序按官方比例精确缩放并自动抹平分位尾差，确保合计 100% 守恒。
+- **⚖️ 贴心条款与边界处理**：
+  - 支持可选 **“车头免除固定底费”** 与 **“成员向车头支付管理补贴”**（净收支严格守恒）；
+  - 当月全员 `agy` 估算成本均为 `0` 时，自动将算力浮动池转为全员均摊并给出提示。
+- **📤 多格式对账导出**：
+  - **一键复制群账单**：排版整洁的微信/QQ 群发文本（含公式依据）；
+  - **生成高清 PNG 账单长图**：GDI+ 抗锯齿渲染现代卡片式月度账单图，直接发群清晰直观；
+  - **导出 CSV（Excel 兼容）**：带 UTF-8 BOM 编码，Excel 双击打开中文无乱码。
+- **📖 内置官方规则与安全红线**：独立文档卡片页完整收录官方依据、CC Switch 对账规范、Google One 网盘上限建议及防“杀全家”连坐安全提醒，支持一键复制群规公告。
+- **🪶 绿色单文件零依赖**：纯原生 C# WinForms（.NET Framework 4.x 系统内置编译器）构建，支持 Windows 10/11 PerMonitorV2 高分屏，成品 `.exe` 仅约 **116 KB**，双击即用。
+
+---
+
+## 📐 分账依据与计算公式
+
+根据 [Google 官方 Gemini 应用限额说明](https://support.google.com/gemini/answer/16275805?hl=zh-Hans) 及官方各档位定价：
+
+1. **Google AI Pro ($19.99/月)** 已包含 100 万（1M）Token 上下文及完整的网页端 Gemini、Deep Research、多媒体生成与家庭共享云盘权益；
+2. 升级到 **Ultra 5x ($99.99/月)** 或 **Ultra 20x ($199.99/月)**，核心溢价（**$80.00** 或 **$180.00**）主要购买的是 **5 倍 / 20 倍算力倍率**，这部分高强度消耗主要集中在编程工具 **Antigravity (`agy`)** 上。
+
+因此采用 **“固定底费 + 按量浮动”** 混合分账模型：
+
+$$\text{个人本月应付} = \frac{\$19.99}{\text{拼车人数 } N} + \text{Ultra 算力溢价池} \times \left( \frac{\text{个人 } agy \text{ 估算成本 (Cost)}}{\text{全车 } agy \text{ 估算成本总和}} \right)$$
+
+> **提示**：月底对账请在 **CC Switch → 用量统计（Usage）** 中统一查看各成员 Antigravity 的 **估算成本（Cost，美元）**，切勿直接按总 Token 数分摊（因长上下文 Cached Token 占比高但单价极低）。
+
+---
+
+## 🖼️ 界面与导出效果预览
+
+### 1. 主界面（分账计算器）
+![主界面预览](docs/images/ui_calc.png)
+
+### 2. 规则说明与安全公约页
+![规则说明预览](docs/images/ui_docs.png)
+
+### 3. 导出的 PNG 月度账单长图
+![示例账单长图](docs/images/sample_bill.png)
+
+---
+
+## 🚀 快速构建与运行
+
+Windows 10 / 11 系统内置 `.NET Framework 4.x` 编译器（`csc.exe`），**无需安装 Visual Studio 或额外 SDK** 即可直接编译：
+
+```powershell
+# 在项目根目录执行一键编译与全部单元测试
+powershell -ExecutionPolicy Bypass -File build.ps1
+```
+
+编译成功后：
+- 可执行文件将生成至：`dist\GoogleAI拼车分账计算器.exe`
+- 运行程序后，成员名单与偏好设置会自动保存至同目录的 `config.json`，下月打开免重填。
+
+---
+
+## 📁 目录结构
+
+```text
+google-ai-family-splitter/
+├── assets/
+│   └── app.ico                  # 多分辨率应用图标 (16/32/48/64/256px)
+├── docs/
+│   └── images/                  # README 预览截图与图标
+├── src/
+│   ├── Models.cs                # 档位枚举、请求/响应与配置数据模型
+│   ├── Calculator.cs            # 核心分账引擎（含尾差平账、0用量均摊、补贴守恒）
+│   ├── ExchangeRateService.cs   # 付款日历史汇率异步查询（jsDelivr + Frankfurter）
+│   ├── ExportService.cs         # 群发文本、UTF-8 BOM CSV 与 GDI+ PNG 长图渲染
+│   ├── DocsContent.cs           # 内置官方分账依据、网盘与安全公约文本
+│   ├── ConfigStore.cs           # 本地 config.json 自动记忆存储
+│   ├── UiControls.cs            # 自定义双缓冲圆角卡片、按钮与渐变顶栏控件
+│   ├── MainForm.cs              # WinForms 高分屏双页主界面
+│   └── Program.cs               # 程序入口（DPI 感知与 TLS 1.2 初始化）
+├── tests/
+│   └── CalculatorTests.cs       # 离线自动化单元测试（8 项核心用例）
+├── tools/
+│   └── GenerateIcon.ps1         # GDI+ 矢量生成多分辨率 ICO 脚本
+├── app.manifest                 # Windows PerMonitorV2 高分屏清单
+├── build.ps1                    # 一键生成图标、编译主程序与运行测试脚本
+├── LICENSE                      # MIT 开源协议
+└── README.md                    # 项目说明文档
+```
+
+---
+
+## 📄 开源协议
+
+本项目基于 [MIT License](LICENSE) 开源。
