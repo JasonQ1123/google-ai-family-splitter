@@ -4,10 +4,11 @@ using System.Collections.Generic;
 namespace GoogleAiSplitter
 {
     /// <summary>
-    /// Google AI Ultra 订阅档位枚举。
+    /// Google AI 订阅档位枚举。
     /// </summary>
     public enum PlanTier
     {
+        Pro,
         Ultra5x,
         Ultra20x
     }
@@ -95,6 +96,7 @@ namespace GoogleAiSplitter
     {
         public CalculationRequest Request { get; set; }
         public string PlanLabel { get; set; }
+        public string FixedAnchorLabel { get; set; }
         public decimal OfficialTotalUsd { get; set; }
         public decimal OfficialFixedPoolUsd { get; set; }
         public decimal OfficialFloatPoolUsd { get; set; }
@@ -109,9 +111,15 @@ namespace GoogleAiSplitter
         public decimal SumTotalUsd { get; set; }
         public decimal SumTotalCny { get; set; }
 
+        public bool HasFloatPool
+        {
+            get { return OfficialFloatPoolUsd > 0m; }
+        }
+
         public CalculationResult()
         {
             PlanLabel = "";
+            FixedAnchorLabel = "";
             NoticeMessage = "";
             Items = new List<MemberShareResult>();
         }

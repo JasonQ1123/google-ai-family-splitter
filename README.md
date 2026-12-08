@@ -1,6 +1,6 @@
 <div align="center">
   <img src="docs/images/icon.png" width="96" height="96" alt="Google AI Family Splitter Logo" />
-  <h1>Google AI Ultra 家庭组拼车分账计算器</h1>
+  <h1>Google AI 家庭组拼车分账计算器</h1>
   <p>基于 Google 官方定价锚定、付款日历史汇率自动查询与 CC Switch 用量统计的零依赖 Windows 桌面分账工具</p>
 </div>
 
@@ -8,7 +8,7 @@
 
 ## ✨ 核心特性
 
-- **🎯 官方定价锚定分账**：支持 **Google AI Ultra 5x ($99.99/月)** 与 **Ultra 20x ($199.99/月)**，按官方规则将固定底费与算力浮动池科学拆分，并支持 `1 ~ 6` 人动态拼车。
+- **🎯 官方定价锚定分账**：支持 **Google AI Pro ($19.99/月)**、**Ultra 5x ($99.99/月)** 与 **Ultra 20x ($199.99/月)**，按官方规则将固定底费（Pro 档锚定 Plus $4.99，Ultra 档锚定 Pro $19.99）与 `agy` 算力浮动池科学拆分，并支持 `1 ~ 6` 人动态拼车。
 - **💱 付款日历史汇率自动查询**：内置免 Key 双公共接口兜底（`jsDelivr` CDN + `Frankfurter` 欧洲央行），选择付款日期即可一键拉取当日 `USD → CNY` 汇率；离线时支持手动输入。
 - **💴 按实付人民币总价拆平**：若账单包含州税或使用礼品卡折扣，可勾选「按实付人民币总价结算」，程序按官方比例精确缩放并自动抹平分位尾差，确保合计 100% 守恒。
 - **⚖️ 贴心条款与边界处理**：
@@ -27,12 +27,16 @@
 
 根据 [Google 官方 Gemini 应用限额说明](https://support.google.com/gemini/answer/16275805?hl=zh-Hans) 及官方各档位定价：
 
-1. **Google AI Pro ($19.99/月)** 已包含 100 万（1M）Token 上下文及完整的网页端 Gemini、Deep Research、多媒体生成与家庭共享云盘权益；
-2. 升级到 **Ultra 5x ($99.99/月)** 或 **Ultra 20x ($199.99/月)**，核心溢价（**$80.00** 或 **$180.00**）主要购买的是 **5 倍 / 20 倍算力倍率**，这部分高强度消耗主要集中在编程工具 **Antigravity (`agy`)** 上。
+1. **Google AI Pro ($19.99/月)**：以 **Google AI Plus ($4.99/月)** 锚定网页端与日常基础体验的固定底费池，溢价 **$15.00** 作为 `agy` 算力浮动池；
+2. **Google AI Ultra 5x ($99.99/月)** 与 **Ultra 20x ($199.99/月)**：以 **Google AI Pro ($19.99/月)** 锚定 1M 上下文与网页端完整体验的固定底费池，核心溢价（**$80.00** 或 **$180.00**）买的是高倍率算力，同样作为 `agy` 算力浮动池。
 
-因此采用 **“固定底费 + 按量浮动”** 混合分账模型：
+全档位统一采用 **“固定底费 + 按量浮动”** 混合分账模型：
 
-$$\text{个人本月应付} = \frac{\$19.99}{\text{拼车人数 } N} + \text{Ultra 算力溢价池} \times \left( \frac{\text{个人 } agy \text{ 估算成本 (Cost)}}{\text{全车 } agy \text{ 估算成本总和}} \right)$$
+$$\text{个人本月应付} = \frac{\text{基准固定底费}}{\text{拼车人数 } N} + \text{算力浮动池} \times \left( \frac{\text{个人 } agy \text{ 估算成本 (Cost)}}{\text{全车 } agy \text{ 估算成本总和}} \right)$$
+
+- **Pro 档 ($19.99)**：基准固定底费 = **$4.99**（Plus 档），算力浮动池 = **$15.00**
+- **Ultra 5x ($99.99)**：基准固定底费 = **$19.99**（Pro 档），算力浮动池 = **$80.00**
+- **Ultra 20x ($199.99)**：基准固定底费 = **$19.99**（Pro 档），算力浮动池 = **$180.00**
 
 > **提示**：月底对账请在 **CC Switch → 用量统计（Usage）** 中统一查看各成员 Antigravity 的 **估算成本（Cost，美元）**，切勿直接按总 Token 数分摊（因长上下文 Cached Token 占比高但单价极低）。
 
@@ -85,7 +89,7 @@ google-ai-family-splitter/
 │   ├── MainForm.cs              # WinForms 高分屏双页主界面
 │   └── Program.cs               # 程序入口（DPI 感知与 TLS 1.2 初始化）
 ├── tests/
-│   └── CalculatorTests.cs       # 离线自动化单元测试（8 项核心用例）
+│   └── CalculatorTests.cs       # 离线自动化单元测试（11 项核心用例）
 ├── tools/
 │   └── GenerateIcon.ps1         # GDI+ 矢量生成多分辨率 ICO 脚本
 ├── app.manifest                 # Windows PerMonitorV2 高分屏清单

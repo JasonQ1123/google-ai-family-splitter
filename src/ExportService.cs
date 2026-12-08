@@ -26,7 +26,8 @@ namespace GoogleAiSplitter
             }
 
             StringBuilder sb = new StringBuilder();
-            sb.AppendLine("【Google AI Ultra 家庭组拼车月度账单】");
+            bool isPro = (res.Request.Tier == PlanTier.Pro);
+            sb.AppendLine(isPro ? "【Google AI Pro 家庭组拼车月度账单】" : "【Google AI Ultra 家庭组拼车月度账单】");
             sb.AppendLine(string.Format("订阅档位：{0} | 拼车人数：{1} 人", res.PlanLabel, res.Items.Count));
             sb.AppendLine(string.Format("付款日期：{0:yyyy-MM-dd}", res.Request.PaymentDate));
 
@@ -90,7 +91,14 @@ namespace GoogleAiSplitter
             }
             sb.AppendLine("------------------------------");
             sb.AppendLine(string.Format("合计校验：¥{0:F2}（${1:F2}） | 全车 agy 总成本：${2:F2}", res.SumTotalCny, res.SumTotalUsd, res.TotalAgyCostUsd));
-            sb.AppendLine("依据说明：依据 Google 官方限额说明 (support.google.com/gemini/answer/16275805)，以 Pro 档 $19.99 锚定为网页端固定底费，Ultra 增量算力按 CC Switch 估算成本 (Cost) 分摊。");
+            if (isPro)
+            {
+                sb.AppendLine("依据说明：依据 Google 官方限额说明 (support.google.com/gemini/answer/16275805)，以 Plus 档 $4.99 锚定为网页端固定底费，Pro 档增量算力 ($15.00) 按 CC Switch 估算成本 (Cost) 分摊。");
+            }
+            else
+            {
+                sb.AppendLine("依据说明：依据 Google 官方限额说明 (support.google.com/gemini/answer/16275805)，以 Pro 档 $19.99 锚定为网页端固定底费，Ultra 增量算力按 CC Switch 估算成本 (Cost) 分摊。");
+            }
             return sb.ToString();
         }
 
@@ -105,7 +113,7 @@ namespace GoogleAiSplitter
             }
 
             StringBuilder sb = new StringBuilder();
-            sb.AppendLine("Google AI Ultra 家庭组拼车账单");
+            sb.AppendLine("Google AI 家庭组拼车账单");
             sb.AppendLine(string.Format("订阅档位,{0}", EscapeCsv(res.PlanLabel)));
             sb.AppendLine(string.Format("付款日期,{0:yyyy-MM-dd}", res.Request.PaymentDate));
             sb.AppendLine(string.Format("计价方式,{0}", EscapeCsv(res.Request.UseActualTotalCny
@@ -204,7 +212,9 @@ namespace GoogleAiSplitter
             int totalHeight = headerHeight + 22 + kpiHeight + 22 + tableHeight + (noticeBlockHeight > 0 ? 16 + noticeBlockHeight : 0) + 20 + footerHeight + 24;
 
             using (Bitmap bmp = new Bitmap(width, totalHeight))
-            using (Graphics g = Graphics.FromImage(bmp))
+            {
+                bmp.SetResolution(96f, 96f);
+                using (Graphics g = Graphics.FromImage(bmp))
             {
                 g.SmoothingMode = SmoothingMode.AntiAlias;
                 g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
@@ -230,7 +240,10 @@ namespace GoogleAiSplitter
                         g.FillRectangle(headerBrush, 0, 0, width, headerHeight);
                     }
 
-                    g.DrawString("Google AI Ultra 家庭组拼车月度账单", fontTitle, Brushes.White, margin, 22);
+                    bool isPro = (res.Request.Tier == PlanTier.Pro);
+                    g.DrawString(
+                        isPro ? "Google AI Pro 家庭组拼车月度账单" : "Google AI Ultra 家庭组拼车月度账单",
+                        fontTitle, Brushes.White, margin, 22);
                     string subInfo = res.Request.UseActualTotalCny
                         ? string.Format("{0}   |   人数：{1} 人   |   付款日：{2:yyyy-MM-dd}   |   按实付总价折算 (等效汇率 {3:F4})",
                             res.PlanLabel, res.Items.Count, res.Request.PaymentDate, res.ImpliedExchangeRate)
@@ -257,7 +270,7 @@ namespace GoogleAiSplitter
                     DrawKpiCard(g, margin + cardWidth + gap, y, cardWidth, kpiHeight,
                         "固定底费池 (网页端+网盘)",
                         string.Format("¥{0:F2}", res.EffectiveFixedPoolCny),
-                        string.Format("锚定 Pro 档 ${0:F2} 均摊", res.OfficialFixedPoolUsd),
+                        string.Format("锚定 {0} ${1:F2} 均摊", res.FixedAnchorLabel, res.OfficialFixedPoolUsd),
                         Color.FromArgb(5, 150, 105),
                         fontKpiLabel, fontKpiVal, fontNote);
 
@@ -414,17 +427,22 @@ namespace GoogleAiSplitter
                     {
                         g.FillRectangle(footBg, footRect);
                         g.DrawRectangle(footBorder, footRect);
-                        string footerContent =
-                            "分账依据与注意事项：\r\n" +
-                            "1. 官方依据：依据 Google 帮助文档 (support.google.com/gemini/answer/16275805)，以 Pro 档 $19.99 锚定为网页端固定底费，Ultra 增量算力按 CC Switch 统计的估算成本 (Cost) 分摊。\r\n" +
-                            "2. 对账提醒：以 CC Switch「用量统计」中 Antigravity 的估算成本 (Cost) 为准，不按总 Token 数算；共享网盘建议每人不超过 650GB。\r\n" +
-                            "3. 安全红线：务必使用小号/备用号上车，严禁非法反代或高频恶意脚本，避免触发 Google 家庭组连坐封号；换组有 12 个月冷却期。";
+                        string footerContent = isPro
+                            ? "分账依据与注意事项：\r\n" +
+                              "1. 官方依据：依据 Google 帮助文档 (support.google.com/gemini/answer/16275805)，以 Plus 档 $4.99 锚定为网页端固定底费，Pro 增量算力 ($15.00) 按 CC Switch 统计的估算成本 (Cost) 分摊。\r\n" +
+                              "2. 对账提醒：以 CC Switch「用量统计」中 Antigravity 的估算成本 (Cost) 为准，不按总 Token 数算；2TB 共享网盘建议每人不超过 260GB。\r\n" +
+                              "3. 安全红线：务必使用小号/备用号上车，严禁非法反代或高频恶意脚本，避免触发 Google 家庭组连坐封号；换组有 12 个月冷却期。"
+                            : "分账依据与注意事项：\r\n" +
+                              "1. 官方依据：依据 Google 帮助文档 (support.google.com/gemini/answer/16275805)，以 Pro 档 $19.99 锚定为网页端固定底费，Ultra 增量算力按 CC Switch 统计的估算成本 (Cost) 分摊。\r\n" +
+                              "2. 对账提醒：以 CC Switch「用量统计」中 Antigravity 的估算成本 (Cost) 为准，不按总 Token 数算；共享网盘建议每人不超过 650GB。\r\n" +
+                              "3. 安全红线：务必使用小号/备用号上车，严禁非法反代或高频恶意脚本，避免触发 Google 家庭组连坐封号；换组有 12 个月冷却期。";
                         RectangleF textBounds = new RectangleF(margin + 14, y + 12, tableWidth - 28, footerHeight - 20);
                         g.DrawString(footerContent, fontFoot, footText, textBounds);
                     }
                 }
 
                 bmp.Save(filePath, ImageFormat.Png);
+                }
             }
         }
 

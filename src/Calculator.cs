@@ -4,11 +4,13 @@ using System.Collections.Generic;
 namespace GoogleAiSplitter
 {
     /// <summary>
-    /// Google AI Ultra 家庭组拼车核心计算引擎。
+    /// Google AI 家庭组拼车核心计算引擎。
     /// </summary>
     public static class Calculator
     {
+        public const decimal OfficialPlusFixedPoolUsdConst = 4.99m;
         public const decimal OfficialFixedPoolUsdConst = 19.99m;
+        public const decimal OfficialProTotalUsdConst = 19.99m;
         public const decimal OfficialUltra5xTotalUsdConst = 99.99m;
         public const decimal OfficialUltra20xTotalUsdConst = 199.99m;
 
@@ -53,18 +55,28 @@ namespace GoogleAiSplitter
             result.Request = request;
             result.TotalAgyCostUsd = Math.Round(totalAgyCost, 4, MidpointRounding.AwayFromZero);
 
-            if (request.Tier == PlanTier.Ultra5x)
+            if (request.Tier == PlanTier.Pro)
+            {
+                result.PlanLabel = "Google AI Pro ($19.99/月)";
+                result.FixedAnchorLabel = "Plus 档";
+                result.OfficialTotalUsd = OfficialProTotalUsdConst;
+                result.OfficialFixedPoolUsd = OfficialPlusFixedPoolUsdConst;
+            }
+            else if (request.Tier == PlanTier.Ultra5x)
             {
                 result.PlanLabel = "Google AI Ultra 5x ($99.99/月)";
+                result.FixedAnchorLabel = "Pro 档";
                 result.OfficialTotalUsd = OfficialUltra5xTotalUsdConst;
+                result.OfficialFixedPoolUsd = OfficialFixedPoolUsdConst;
             }
             else
             {
                 result.PlanLabel = "Google AI Ultra 20x ($199.99/月)";
+                result.FixedAnchorLabel = "Pro 档";
                 result.OfficialTotalUsd = OfficialUltra20xTotalUsdConst;
+                result.OfficialFixedPoolUsd = OfficialFixedPoolUsdConst;
             }
 
-            result.OfficialFixedPoolUsd = OfficialFixedPoolUsdConst;
             result.OfficialFloatPoolUsd = result.OfficialTotalUsd - result.OfficialFixedPoolUsd;
 
             if (request.UseActualTotalCny)

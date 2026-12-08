@@ -2,10 +2,98 @@ using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Text;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
 namespace GoogleAiSplitter
 {
+    /// <summary>
+    /// 高 DPI 缩放与文本宽度测量辅助工具（兼容 PerMonitorV2 与传统系统）。
+    /// </summary>
+    public static class UiDpi
+    {
+        [DllImport("user32.dll")]
+        private static extern uint GetDpiForWindow(IntPtr hwnd);
+
+        public static float GetScaleForControl(Control c)
+        {
+            if (c != null && c.IsHandleCreated)
+            {
+                try
+                {
+                    uint dpi = GetDpiForWindow(c.Handle);
+                    if (dpi >= 96)
+                    {
+                        return dpi / 96f;
+                    }
+                }
+                catch
+                {
+                    // 忽略旧版 Windows 不支持 GetDpiForWindow
+                }
+
+                try
+                {
+                    using (Graphics g = c.CreateGraphics())
+                    {
+                        return Math.Max(1f, g.DpiX / 96f);
+                    }
+                }
+                catch
+                {
+                    // 回退系统 DPI
+                }
+            }
+
+            try
+            {
+                using (Graphics g = Graphics.FromHwnd(IntPtr.Zero))
+                {
+                    return Math.Max(1f, g.DpiX / 96f);
+                }
+            }
+            catch
+            {
+                return 1f;
+            }
+        }
+
+        public static int S(int px, float scale)
+        {
+            return (int)Math.Round(px * scale);
+        }
+
+        public static float Sf(float px, float scale)
+        {
+            return px * scale;
+        }
+
+        public static Size Sz(int w, int h, float scale)
+        {
+            return new Size(S(w, scale), S(h, scale));
+        }
+
+        public static Padding Pad(int l, int t, int r, int b, float scale)
+        {
+            return new Padding(S(l, scale), S(t, scale), S(r, scale), S(b, scale));
+        }
+
+        public static int MeasureButtonWidth(string text, Font font, int extraHorizontalPaddingPx, float scale)
+        {
+            if (string.IsNullOrEmpty(text) || font == null)
+            {
+                return S(Math.Max(40, extraHorizontalPaddingPx), scale);
+            }
+
+            Size measured = TextRenderer.MeasureText(
+                text,
+                font,
+                new Size(int.MaxValue, int.MaxValue),
+                TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
+            return measured.Width + S(extraHorizontalPaddingPx, scale);
+        }
+    }
+
     /// <summary>
     /// 现代圆角卡片容器（支持可选左侧彩色强调竖条与抗锯齿描边）。
     /// </summary>
@@ -101,13 +189,17 @@ namespace GoogleAiSplitter
             Graphics g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
 
-            RectangleF rect = new RectangleF(0.5f, 0.5f, this.Width - 2f, this.Height - 2f);
+            float scale = UiDpi.GetScaleForControl(this);
+            float borderWidth = scale >= 1.5f ? 1.5f : 1f;
+            float inset = borderWidth * 0.5f;
+            RectangleF rect = new RectangleF(inset, inset, this.Width - borderWidth - 1f, this.Height - borderWidth - 1f);
             if (rect.Width <= 2f || rect.Height <= 2f)
             {
                 return;
             }
 
-            using (GraphicsPath path = CreateRoundedRectPath(rect, _cornerRadius))
+            float scaledRadius = _cornerRadius * scale;
+            using (GraphicsPath path = CreateRoundedRectPath(rect, scaledRadius))
             {
                 using (SolidBrush fillBrush = new SolidBrush(_fillColor))
                 {
@@ -120,14 +212,14 @@ namespace GoogleAiSplitter
                     g.SetClip(path);
                     using (SolidBrush accentBrush = new SolidBrush(_leftAccentColor))
                     {
-                        g.FillRectangle(accentBrush, 0f, 0f, 5.5f, this.Height);
+                        g.FillRectangle(accentBrush, 0f, 0f, 5.5f * scale, this.Height);
                     }
                     g.Restore(state);
                 }
 
                 if (_borderColor != Color.Transparent && _borderColor.A > 0)
                 {
-                    using (Pen borderPen = new Pen(_borderColor, 1f))
+                    using (Pen borderPen = new Pen(_borderColor, borderWidth))
                     {
                         g.DrawPath(borderPen, path);
                     }
@@ -332,19 +424,25 @@ namespace GoogleAiSplitter
                 bgColor = _normalBackColor;
             }
 
-            RectangleF rect = new RectangleF(0.5f, 0.5f, this.Width - 2f, this.Height - 2f);
-            using (GraphicsPath path = RoundedPanel.CreateRoundedRectPath(rect, _cornerRadius))
+            float scale = UiDpi.GetScaleForControl(this);
+            float borderWidth = scale >= 1.5f ? 1.5f : 1f;
+            float inset = borderWidth * 0.5f;
+            RectangleF rect = new RectangleF(inset, inset, this.Width - borderWidth - 1f, this.Height - borderWidth - 1f);
+            if (rect.Width > 2f && rect.Height > 2f)
             {
-                using (SolidBrush bgBrush = new SolidBrush(bgColor))
+                using (GraphicsPath path = RoundedPanel.CreateRoundedRectPath(rect, _cornerRadius * scale))
                 {
-                    g.FillPath(bgBrush, path);
-                }
-
-                if (useBorder != Color.Transparent && useBorder.A > 0)
-                {
-                    using (Pen pen = new Pen(useBorder, 1f))
+                    using (SolidBrush bgBrush = new SolidBrush(bgColor))
                     {
-                        g.DrawPath(pen, path);
+                        g.FillPath(bgBrush, path);
+                    }
+
+                    if (useBorder != Color.Transparent && useBorder.A > 0)
+                    {
+                        using (Pen pen = new Pen(useBorder, borderWidth))
+                        {
+                            g.DrawPath(pen, path);
+                        }
                     }
                 }
             }
@@ -354,6 +452,8 @@ namespace GoogleAiSplitter
             {
                 sf.Alignment = StringAlignment.Center;
                 sf.LineAlignment = StringAlignment.Center;
+                sf.FormatFlags = StringFormatFlags.NoWrap;
+                sf.Trimming = StringTrimming.None;
                 g.DrawString(this.Text, this.Font, textBrush, new RectangleF(0f, 0f, this.Width, this.Height), sf);
             }
         }
@@ -366,6 +466,8 @@ namespace GoogleAiSplitter
     {
         private string _title;
         private string _subtitle;
+        private float _fontScale = 1.0f;
+        private float _dpiScale = 0f;
 
         public string BannerTitle
         {
@@ -379,16 +481,57 @@ namespace GoogleAiSplitter
             set { _subtitle = value; this.Invalidate(); }
         }
 
+        public float FontScale
+        {
+            get { return _fontScale; }
+            set
+            {
+                _fontScale = value > 0.5f ? value : 1.0f;
+                this.Invalidate();
+            }
+        }
+
+        public float DpiScale
+        {
+            get { return _dpiScale; }
+            set
+            {
+                _dpiScale = value;
+                this.Invalidate();
+            }
+        }
+
         public HeaderBannerPanel()
         {
-            _title = "Google AI Ultra 家庭组拼车分账计算器";
-            _subtitle = "官方锚定 Pro $19.99  ·  付款日实时汇率  ·  CC Switch 按量分账";
+            _title = "Google AI 家庭组拼车分账计算器";
+            _subtitle = "支持 Pro / Ultra 5x / Ultra 20x  ·  付款日实时汇率  ·  CC Switch 按量分账";
             this.SetStyle(
                 ControlStyles.UserPaint |
                 ControlStyles.AllPaintingInWmPaint |
                 ControlStyles.OptimizedDoubleBuffer |
                 ControlStyles.ResizeRedraw,
                 true);
+        }
+
+        private float GetEffectiveScale()
+        {
+            if (_dpiScale > 0f)
+            {
+                return _dpiScale;
+            }
+            return UiDpi.GetScaleForControl(this);
+        }
+
+        public int CalculatePreferredHeight(float scale)
+        {
+            float s = scale > 0f ? scale : GetEffectiveScale();
+            using (Font fTitle = new Font("Microsoft YaHei", 13.5f * _fontScale, FontStyle.Bold))
+            using (Font fSub = new Font("Microsoft YaHei", 8.8f * _fontScale, FontStyle.Regular))
+            {
+                float titleH = fTitle.GetHeight();
+                float subH = fSub.GetHeight();
+                return Math.Max(UiDpi.S(68, s), (int)Math.Ceiling(titleH + subH + UiDpi.Sf(20f, s)));
+            }
         }
 
         public void PaintGradient(Graphics g)
@@ -412,14 +555,16 @@ namespace GoogleAiSplitter
 
             PaintGradient(g);
 
-            // 左侧 38x38 徽标（与 app.ico 一致：圆角白底 + 居中 Gemini 蓝青紫四芒星 + 右下角暖金 ¥ 币）
-            float badgeX = 20f;
-            float badgeY = 13f;
-            float badgeSize = 38f;
+            float s = GetEffectiveScale();
+
+            // 左侧缩放徽标（与 app.ico 一致：圆角白底 + 居中 Gemini 蓝青紫四芒星 + 右下角暖金 ¥ 币）
+            float badgeSize = 38f * s;
+            float badgeX = 20f * s;
+            float badgeY = (this.Height - badgeSize) / 2f;
             RectangleF badgeRect = new RectangleF(badgeX, badgeY, badgeSize, badgeSize);
-            using (GraphicsPath badgeBg = RoundedPanel.CreateRoundedRectPath(badgeRect, 9f))
+            using (GraphicsPath badgeBg = RoundedPanel.CreateRoundedRectPath(badgeRect, 9f * s))
             using (SolidBrush badgeFill = new SolidBrush(Color.White))
-            using (Pen badgeBorder = new Pen(Color.FromArgb(203, 213, 225), 1f))
+            using (Pen badgeBorder = new Pen(Color.FromArgb(203, 213, 225), Math.Max(1f, 1f * s)))
             {
                 g.FillPath(badgeFill, badgeBg);
                 g.DrawPath(badgeBorder, badgeBg);
@@ -427,7 +572,7 @@ namespace GoogleAiSplitter
 
             float cx = badgeX + badgeSize / 2f;
             float cy = badgeY + badgeSize / 2f;
-            float outer = 13.5f;
+            float outer = 13.5f * s;
             float c1 = outer * 0.46f;
             float c2 = outer * 0.04f;
             using (GraphicsPath star = new GraphicsPath())
@@ -455,28 +600,52 @@ namespace GoogleAiSplitter
             }
 
             // 右下角暖金 ¥ 小徽章
-            float coinDia = 15f;
-            float coinX = badgeX + badgeSize - coinDia - 1f;
-            float coinY = badgeY + badgeSize - coinDia - 1f;
+            float coinDia = 15f * s;
+            float coinX = badgeX + badgeSize - coinDia - 1f * s;
+            float coinY = badgeY + badgeSize - coinDia - 1f * s;
             RectangleF coinRect = new RectangleF(coinX, coinY, coinDia, coinDia);
             using (SolidBrush coinBrush = new SolidBrush(Color.FromArgb(245, 158, 11)))
-            using (Pen coinBorder = new Pen(Color.White, 1.4f))
-            using (Font yenFont = new Font("Microsoft YaHei", 8.5f, FontStyle.Bold, GraphicsUnit.Pixel))
-            using (StringFormat sf = new StringFormat())
+            using (Pen coinBorder = new Pen(Color.White, 1.4f * s))
+            using (Font yenFont = new Font("Microsoft YaHei", 8.5f * s, FontStyle.Bold, GraphicsUnit.Pixel))
+            using (StringFormat sfCoin = new StringFormat())
             {
                 g.FillEllipse(coinBrush, coinRect);
                 g.DrawEllipse(coinBorder, coinRect);
-                sf.Alignment = StringAlignment.Center;
-                sf.LineAlignment = StringAlignment.Center;
-                g.DrawString("¥", yenFont, Brushes.White, new RectangleF(coinX, coinY + 0.5f, coinDia, coinDia), sf);
+                sfCoin.Alignment = StringAlignment.Center;
+                sfCoin.LineAlignment = StringAlignment.Center;
+                g.DrawString("¥", yenFont, Brushes.White, new RectangleF(coinX, coinY + 0.5f * s, coinDia, coinDia), sfCoin);
             }
 
-            using (Font fTitle = new Font("Microsoft YaHei", 13.5f, FontStyle.Bold))
-            using (Font fSub = new Font("Microsoft YaHei", 8.8f, FontStyle.Regular))
-            using (SolidBrush subBrush = new SolidBrush(Color.FromArgb(219, 234, 254)))
+            int minRightChildLeft = this.Width;
+            for (int i = 0; i < this.Controls.Count; i++)
             {
-                g.DrawString(_title, fTitle, Brushes.White, 70f, 11f);
-                g.DrawString(_subtitle, fSub, subBrush, 71f, 38f);
+                Control child = this.Controls[i];
+                if (child.Visible && child.Left < minRightChildLeft)
+                {
+                    minRightChildLeft = child.Left;
+                }
+            }
+
+            float textX = badgeX + badgeSize + 14f * s;
+            float maxTextW = Math.Max(40f, minRightChildLeft - textX - 12f * s);
+
+            using (Font fTitle = new Font("Microsoft YaHei", 13.5f * _fontScale, FontStyle.Bold))
+            using (Font fSub = new Font("Microsoft YaHei", 8.8f * _fontScale, FontStyle.Regular))
+            using (SolidBrush subBrush = new SolidBrush(Color.FromArgb(219, 234, 254)))
+            using (StringFormat sfText = new StringFormat())
+            {
+                sfText.FormatFlags = StringFormatFlags.NoWrap;
+                sfText.Trimming = StringTrimming.EllipsisCharacter;
+
+                SizeF titleSize = g.MeasureString(_title, fTitle, 4096, sfText);
+                SizeF subSize = g.MeasureString(_subtitle, fSub, 4096, sfText);
+                float gap = 2f * s;
+                float totalH = titleSize.Height + gap + subSize.Height;
+                float titleY = (this.Height - totalH) / 2f;
+                float subY = titleY + titleSize.Height + gap;
+
+                g.DrawString(_title, fTitle, Brushes.White, new RectangleF(textX, titleY, maxTextW, titleSize.Height + 2f), sfText);
+                g.DrawString(_subtitle, fSub, subBrush, new RectangleF(textX, subY, maxTextW, subSize.Height + 2f), sfText);
             }
         }
     }
