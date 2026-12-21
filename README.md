@@ -106,7 +106,7 @@ google-ai-family-splitter/
 │   └── GenerateIcon.ps1         # GDI+ 矢量生成多分辨率 ICO 脚本
 ├── app.manifest                 # Windows PerMonitorV2 高分屏清单
 ├── build.ps1                    # 一键生成图标、编译主程序与运行测试脚本
-├── LICENSE                      # MIT 开源协议
+├── LICENSE                      # MIT-NC 非商业开源协议
 └── README.md                    # 项目说明文档
 ```
 
@@ -114,4 +114,4 @@ google-ai-family-splitter/
 
 ## 📄 开源协议
 
-本项目基于 [MIT License](LICENSE) 开源。
+本项目基于 [MIT Non-Commercial License (MIT-NC)](LICENSE) 协议开源，仅限个人学习与非商业用途。
