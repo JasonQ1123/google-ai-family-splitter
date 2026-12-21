@@ -82,7 +82,6 @@ namespace GoogleAiSplitter
         private RoundedButton _btnCopyBill;
         private RoundedButton _btnExportPng;
         private RoundedButton _btnExportCsv;
-        private RoundedButton _btnCalc;
         private RoundedButton _btnClearCosts;
         private RoundedButton _btnResetConfig;
 
@@ -342,7 +341,7 @@ namespace GoogleAiSplitter
 
             RoundedButton[] actionButtons = new RoundedButton[]
             {
-                _btnCopyBill, _btnExportPng, _btnExportCsv, _btnCalc, _btnClearCosts, _btnResetConfig
+                _btnCopyBill, _btnExportPng, _btnExportCsv, _btnClearCosts, _btnResetConfig
             };
             for (int i = 0; i < actionButtons.Length; i++)
             {
@@ -775,9 +774,6 @@ namespace GoogleAiSplitter
             _btnExportCsv = CreateModernActionButton("导出 CSV (Excel)", Color.FromArgb(124, 58, 237), Color.FromArgb(109, 40, 217), Color.White, Color.Transparent);
             _btnExportCsv.Click += BtnExportCsv_Click;
 
-            _btnCalc = CreateModernActionButton("立即计算", Color.White, Color.FromArgb(241, 245, 249), Color.FromArgb(51, 65, 85), Color.FromArgb(203, 213, 225));
-            _btnCalc.Click += delegate { PerformCalculation(true); };
-
             _btnClearCosts = CreateModernActionButton("清空花费", Color.White, Color.FromArgb(241, 245, 249), Color.FromArgb(51, 65, 85), Color.FromArgb(203, 213, 225));
             _btnClearCosts.Click += BtnClearCosts_Click;
 
@@ -786,7 +782,7 @@ namespace GoogleAiSplitter
 
             _pnlActions.Controls.AddRange(new Control[]
             {
-                _btnCopyBill, _btnExportPng, _btnExportCsv, _btnCalc, _btnClearCosts, _btnResetConfig
+                _btnCopyBill, _btnExportPng, _btnExportCsv, _btnClearCosts, _btnResetConfig
             });
 
             // 6) 结果表格圆角容器
@@ -1350,7 +1346,7 @@ namespace GoogleAiSplitter
 
             RoundedButton[] btns = new RoundedButton[]
             {
-                _btnCopyBill, _btnExportPng, _btnExportCsv, _btnCalc, _btnClearCosts, _btnResetConfig
+                _btnCopyBill, _btnExportPng, _btnExportCsv, _btnClearCosts, _btnResetConfig
             };
 
             int availW = _pnlActions.ClientSize.Width;
@@ -1900,8 +1896,9 @@ namespace GoogleAiSplitter
             });
         }
 
-        private bool TryBuildRequest(bool showValidationAlert, out CalculationRequest req)
+        private bool TryBuildRequest(bool showValidationAlert, out CalculationRequest req, out string validationError)
         {
+            validationError = null;
             req = new CalculationRequest();
             req.Tier = _rbPro.Checked ? PlanTier.Pro : (_rbUltra20x.Checked ? PlanTier.Ultra20x : PlanTier.Ultra5x);
             req.PaymentDate = _dtpPaymentDate.Value.Date;
@@ -1913,9 +1910,10 @@ namespace GoogleAiSplitter
             decimal rate;
             if (!TryParseNonNegativeDecimal(_txtExchangeRate.Text, out rate) || rate <= 0m)
             {
+                validationError = "请输入大于 0 的有效汇率。";
                 if (showValidationAlert)
                 {
-                    MessageBox.Show("请输入大于 0 的有效汇率。", "输入校验", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    MessageBox.Show(validationError, "输入校验", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 }
                 return false;
             }
@@ -1926,9 +1924,10 @@ namespace GoogleAiSplitter
                 decimal actualCny;
                 if (!TryParseNonNegativeDecimal(_txtActualTotalCny.Text, out actualCny) || actualCny <= 0m)
                 {
+                    validationError = "请输入大于 0 的实付人民币总价。";
                     if (showValidationAlert)
                     {
-                        MessageBox.Show("请输入大于 0 的实付人民币总价。", "输入校验", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        MessageBox.Show(validationError, "输入校验", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     }
                     return false;
                 }
@@ -1940,9 +1939,10 @@ namespace GoogleAiSplitter
                 decimal subsidy;
                 if (!TryParseNonNegativeDecimal(_txtLeaderSubsidy.Text, out subsidy))
                 {
+                    validationError = "请输入有效的车头管理补贴金额（>= 0）。";
                     if (showValidationAlert)
                     {
-                        MessageBox.Show("请输入有效的车头管理补贴金额（>= 0）。", "输入校验", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        MessageBox.Show(validationError, "输入校验", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     }
                     return false;
                 }
@@ -1956,10 +1956,10 @@ namespace GoogleAiSplitter
                 decimal cost;
                 if (!TryParseNonNegativeDecimal(_memberCostBoxes[i].Text, out cost))
                 {
+                    validationError = string.Format("第 {0} 位成员的 agy 成本格式无效，请输入大于等于 0 的数字。", i + 1);
                     if (showValidationAlert)
                     {
-                        MessageBox.Show(string.Format("第 {0} 位成员的 agy 成本格式无效，请输入大于等于 0 的数字。", i + 1),
-                            "输入校验", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        MessageBox.Show(validationError, "输入校验", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     }
                     return false;
                 }
@@ -1972,7 +1972,8 @@ namespace GoogleAiSplitter
         private bool PerformCalculation(bool showValidationAlert)
         {
             CalculationRequest req;
-            if (!TryBuildRequest(showValidationAlert, out req))
+            string validationError;
+            if (!TryBuildRequest(showValidationAlert, out req, out validationError))
             {
                 _lastResult = null;
                 bool wasVisible = _pnlNotice.Visible;
@@ -1980,7 +1981,9 @@ namespace GoogleAiSplitter
                 _pnlNotice.FillColor = Color.FromArgb(254, 242, 242);
                 _pnlNotice.BorderColor = Color.FromArgb(252, 165, 165);
                 _lblNoticeText.ForeColor = Color.FromArgb(185, 28, 28);
-                _lblNoticeText.Text = "输入数值暂不完整或格式有误，请检查汇率、实付金额与各成员 agy 成本。";
+                _lblNoticeText.Text = string.IsNullOrEmpty(validationError)
+                    ? "输入数值暂不完整或格式有误，请检查汇率、实付金额与各成员 agy 成本。"
+                    : validationError;
                 if (!wasVisible)
                 {
                     LayoutCalcScrollContent();
