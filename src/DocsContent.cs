@@ -54,12 +54,15 @@ namespace GoogleAiSplitter
             ));
 
             list.Add(new DocSection(
-                "三、CC Switch 对账操作规范",
-                "1. 开启日志扫描：使用 agy 的成员需在电脑端打开 CC Switch，保持“自动扫描会话日志”开启。\r\n" +
-                "2. 统一以「估算成本（Cost，美元）」对账：\r\n" +
-                "   • 切勿直接拿总 Token 数分账！因为编程长上下文中 Cached Token（缓存命中）占比极高但单价极低，直接按总 Token 数算会严重失真；CC Switch 面板自动折算出的 Cost 才最贴近真实算力消耗。\r\n" +
-                "3. 月底结算流程：\r\n" +
-                "   • 每月固定结算日，使用 agy 的成员打开 CC Switch ->「用量统计（Usage）」，筛选本月 Antigravity 消耗并截图发群；由车头录入本工具一键生成对账图或群账单。"
+                "三、agy 用量统计与对账规范（免 CC Switch）",
+                "1. 内置本机只读扫描（推荐，零封号风险）：\r\n" +
+                "   • 本工具已内置「扫描本机 agy 用量」，纯离线只读解析本地 transcript.jsonl 日志（不发起网络请求、不碰任何凭据或反代，无封号风险），无需再额外安装 CC Switch。\r\n" +
+                "   • 点击成员卡片右上角「扫描本机 agy 用量」，即可按统计区间汇总个人估算成本（Cost），并支持一键填入成员或复制个人对账单发群。\r\n" +
+                "2. 多账号切号防混算建议：\r\n" +
+                "   • 因 Antigravity 本地日志本身不记录账号邮箱，若同一台电脑混用多个 Google 账号，建议为拼车号使用独立 Windows 系统用户 / 独立目录隔离；或直接在扫描结果明细中取消勾选非拼车时段的会话。\r\n" +
+                "3. 统一以「估算成本（Cost，美元）」对账（兼容 CC Switch）：\r\n" +
+                "   • 切勿直接拿总 Token 数分账！因为编程长上下文中 Cached Token（缓存命中）占比极高但单价极低，直接按总 Token 数算会严重失真；按估算成本 Cost 折算才最贴近真实算力消耗。\r\n" +
+                "   • 如成员习惯使用 CC Switch，也可继续从 CC Switch ->「用量统计（Usage）」截图发群对账，由车头手动录入。"
             ));
 
             list.Add(new DocSection(

@@ -47,6 +47,7 @@ namespace GoogleAiSplitter
         // 成员输入区（固定 6 组，按人数动态显隐）
         private RoundedPanel _cardMembers;
         private Label _lblMembersTitle;
+        private RoundedButton _btnScanUsage;
         private Panel[] _memberRows;
         private Label[] _memberRoleLabels;
         private TextBox[] _memberNameBoxes;
@@ -80,6 +81,7 @@ namespace GoogleAiSplitter
 
         // 底部按钮
         private RoundedButton _btnCopyBill;
+        private RoundedButton _btnCopyPng;
         private RoundedButton _btnExportPng;
         private RoundedButton _btnExportCsv;
         private RoundedButton _btnClearCosts;
@@ -125,6 +127,7 @@ namespace GoogleAiSplitter
 
         // 运行时状态
         private string _rateSourceNote;
+        private string _agyBrainDir;
         private CalculationResult _lastResult;
         private bool _isInitializing;
 
@@ -153,6 +156,7 @@ namespace GoogleAiSplitter
         {
             _isInitializing = true;
             _rateSourceNote = "默认汇率";
+            _agyBrainDir = "";
             _docCards = new List<DocCardLayoutInfo>();
             _isCalcTabActive = true;
 
@@ -296,6 +300,7 @@ namespace GoogleAiSplitter
             if (_lblMembersTitle != null) _lblMembersTitle.Font = _fontBold;
             if (_lblRateStatus != null) _lblRateStatus.Font = _fontSmall;
             if (_btnFetchRate != null) _btnFetchRate.Font = _fontBtnSmall;
+            if (_btnScanUsage != null) _btnScanUsage.Font = _fontBtnSmall;
 
             if (_memberRoleLabels != null)
             {
@@ -341,7 +346,7 @@ namespace GoogleAiSplitter
 
             RoundedButton[] actionButtons = new RoundedButton[]
             {
-                _btnCopyBill, _btnExportPng, _btnExportCsv, _btnClearCosts, _btnResetConfig
+                _btnCopyBill, _btnCopyPng, _btnExportPng, _btnExportCsv, _btnClearCosts, _btnResetConfig
             };
             for (int i = 0; i < actionButtons.Length; i++)
             {
@@ -425,7 +430,7 @@ namespace GoogleAiSplitter
 
         private void InitializeComponent()
         {
-            this.Text = "Google AI 家庭组拼车分账计算器";
+            this.Text = "Google AI 家庭组拼车分账计算器 v1.1.0";
             Rectangle work = GetCurrentWorkingArea();
             int targetW = S(1140);
             int targetH = S(940);
@@ -673,11 +678,23 @@ namespace GoogleAiSplitter
             _cardMembers.BorderColor = Color.FromArgb(220, 227, 238);
 
             _lblMembersTitle = new Label();
-            _lblMembersTitle.Text = "成员列表与 CC Switch agy 估算成本（美元 USD）";
+            _lblMembersTitle.Text = "成员列表与 agy 估算成本（美元 USD · 支持本机扫描或 CC Switch）";
             _lblMembersTitle.AutoSize = true;
             _lblMembersTitle.ForeColor = Color.FromArgb(30, 58, 138);
             _lblMembersTitle.Font = _fontBold;
             _cardMembers.Controls.Add(_lblMembersTitle);
+
+            _btnScanUsage = new RoundedButton();
+            _btnScanUsage.Text = "扫描本机 agy 用量";
+            _btnScanUsage.CornerRadius = 6;
+            _btnScanUsage.NormalBackColor = Color.FromArgb(245, 243, 255);
+            _btnScanUsage.HoverBackColor = Color.FromArgb(237, 233, 254);
+            _btnScanUsage.PressedBackColor = Color.FromArgb(221, 214, 254);
+            _btnScanUsage.ForeColor = Color.FromArgb(109, 40, 217);
+            _btnScanUsage.BorderColor = Color.FromArgb(196, 181, 253);
+            _btnScanUsage.Font = _fontBtnSmall;
+            _btnScanUsage.Click += BtnScanUsage_Click;
+            _cardMembers.Controls.Add(_btnScanUsage);
 
             _memberRows = new Panel[6];
             _memberRoleLabels = new Label[6];
@@ -735,7 +752,7 @@ namespace GoogleAiSplitter
 
             _kpiTotalCard = CreateKpiCard(Color.FromArgb(37, 99, 235), "本月账单总计", out _lblKpiTotalTitle, out _lblKpiTotalVal, out _lblKpiTotalSub);
             _kpiFixedCard = CreateKpiCard(Color.FromArgb(5, 150, 105), "固定底费池（网页端 + 网盘）", out _lblKpiFixedTitle, out _lblKpiFixedVal, out _lblKpiFixedSub);
-            _kpiFloatCard = CreateKpiCard(Color.FromArgb(124, 58, 237), "agy 算力浮动池（CC Switch）", out _lblKpiFloatTitle, out _lblKpiFloatVal, out _lblKpiFloatSub);
+            _kpiFloatCard = CreateKpiCard(Color.FromArgb(124, 58, 237), "agy 算力浮动池（本机扫描 / CC Switch）", out _lblKpiFloatTitle, out _lblKpiFloatVal, out _lblKpiFloatSub);
 
             _pnlKpiRow.Controls.Add(_kpiTotalCard);
             _pnlKpiRow.Controls.Add(_kpiFixedCard);
@@ -768,7 +785,10 @@ namespace GoogleAiSplitter
             _btnCopyBill = CreateModernActionButton("一键复制群账单", Color.FromArgb(37, 99, 235), Color.FromArgb(29, 78, 216), Color.White, Color.Transparent);
             _btnCopyBill.Click += BtnCopyBill_Click;
 
-            _btnExportPng = CreateModernActionButton("生成 PNG 账单图", Color.FromArgb(5, 150, 105), Color.FromArgb(4, 120, 87), Color.White, Color.Transparent);
+            _btnCopyPng = CreateModernActionButton("复制 PNG 账单图", Color.FromArgb(13, 148, 136), Color.FromArgb(15, 118, 110), Color.White, Color.Transparent);
+            _btnCopyPng.Click += BtnCopyPng_Click;
+
+            _btnExportPng = CreateModernActionButton("保存 PNG 账单图", Color.FromArgb(5, 150, 105), Color.FromArgb(4, 120, 87), Color.White, Color.Transparent);
             _btnExportPng.Click += BtnExportPng_Click;
 
             _btnExportCsv = CreateModernActionButton("导出 CSV (Excel)", Color.FromArgb(124, 58, 237), Color.FromArgb(109, 40, 217), Color.White, Color.Transparent);
@@ -782,7 +802,7 @@ namespace GoogleAiSplitter
 
             _pnlActions.Controls.AddRange(new Control[]
             {
-                _btnCopyBill, _btnExportPng, _btnExportCsv, _btnClearCosts, _btnResetConfig
+                _btnCopyBill, _btnCopyPng, _btnExportPng, _btnExportCsv, _btnClearCosts, _btnResetConfig
             });
 
             // 6) 结果表格圆角容器
@@ -1086,6 +1106,15 @@ namespace GoogleAiSplitter
 
             _lblMembersTitle.Location = new Point(padX, S(10));
             int titleH = _lblMembersTitle.GetPreferredSize(Size.Empty).Height;
+            int scanBtnH = Math.Max(S(26), _fontBtnSmall.Height + S(8));
+            int scanBtnW = UiDpi.MeasureButtonWidth(_btnScanUsage.Text, _fontBtnSmall, 24, _dpiScale);
+            int headerRowH = Math.Max(titleH, scanBtnH);
+            _lblMembersTitle.Location = new Point(padX, S(10) + (headerRowH - titleH) / 2);
+            _btnScanUsage.SetBounds(
+                Math.Max(padX + S(120), _cardMembers.ClientSize.Width - padX - scanBtnW),
+                S(10) + (headerRowH - scanBtnH) / 2,
+                scanBtnW,
+                scanBtnH);
 
             int inputH = Math.Max(S(24), _memberNameBoxes[0].PreferredHeight);
             int roleW = Math.Max(S(68), TextRenderer.MeasureText("6·成员", _fontRoleLeader).Width + S(16));
@@ -1095,7 +1124,7 @@ namespace GoogleAiSplitter
             int costW = Math.Max(S(96), Math.Min(S(150), (int)(colW * 0.28f)));
             int rowH = Math.Max(S(32), Math.Max(inputH, roleH) + S(6));
             int rowGap = S(6);
-            int startY = S(10) + titleH + S(8);
+            int startY = S(10) + headerRowH + S(8);
 
             for (int i = 0; i < 6; i++)
             {
@@ -1346,7 +1375,7 @@ namespace GoogleAiSplitter
 
             RoundedButton[] btns = new RoundedButton[]
             {
-                _btnCopyBill, _btnExportPng, _btnExportCsv, _btnClearCosts, _btnResetConfig
+                _btnCopyBill, _btnCopyPng, _btnExportPng, _btnExportCsv, _btnClearCosts, _btnResetConfig
             };
 
             int availW = _pnlActions.ClientSize.Width;
@@ -1370,7 +1399,7 @@ namespace GoogleAiSplitter
             for (int i = 0; i < btns.Length; i++)
             {
                 int w = widths[i];
-                int spaceBefore = (i == 0) ? 0 : (i == 3 ? groupGap : gap);
+                int spaceBefore = (i == 0) ? 0 : (i == 4 ? groupGap : gap);
                 if (x > 0 && x + spaceBefore + w > availW)
                 {
                     x = 0;
@@ -1492,8 +1521,9 @@ namespace GoogleAiSplitter
             _btnCopyGuide.Font = _fontBtnSmall;
             _btnCopyGuide.Click += delegate
             {
-                Clipboard.SetText(DocsContent.BuildPlainTextFullGuide());
-                MessageBox.Show("完整群规与安全公约已复制到剪贴板，可直接粘贴到群公告。", "复制成功", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                TryCopyTextToClipboard(
+                    DocsContent.BuildPlainTextFullGuide(),
+                    "完整群规与安全公约已复制到剪贴板，可直接粘贴到群公告。");
             };
 
             _pnlDocsTop.Controls.Add(_lblDocsTip);
@@ -1742,6 +1772,7 @@ namespace GoogleAiSplitter
             _chkLeaderSubsidy.Checked = cfg.EnableLeaderSubsidy;
             _txtLeaderSubsidy.Enabled = cfg.EnableLeaderSubsidy;
             _txtLeaderSubsidy.Text = cfg.LeaderSubsidyPerMemberCny.ToString("F2", CultureInfo.InvariantCulture);
+            _agyBrainDir = cfg.AgyBrainDir ?? "";
 
             for (int i = 0; i < 6; i++)
             {
@@ -1783,6 +1814,7 @@ namespace GoogleAiSplitter
             {
                 cfg.LeaderSubsidyPerMemberCny = subsidy;
             }
+            cfg.AgyBrainDir = _agyBrainDir ?? "";
 
             cfg.Members = new List<MemberInput>();
             for (int i = 0; i < 6; i++)
@@ -2083,6 +2115,88 @@ namespace GoogleAiSplitter
             return PerformCalculation(true) && _lastResult != null;
         }
 
+        private bool TryCopyTextToClipboard(string text, string successMessage)
+        {
+            Exception lastErr = null;
+            for (int i = 0; i < 3; i++)
+            {
+                try
+                {
+                    Clipboard.SetText(text);
+                    MessageBox.Show(this, successMessage, "复制成功", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    return true;
+                }
+                catch (Exception ex)
+                {
+                    lastErr = ex;
+                    System.Threading.Thread.Sleep(50);
+                }
+            }
+            MessageBox.Show(this, "复制失败，剪贴板可能被其他程序占用：" + (lastErr != null ? lastErr.Message : "未知错误"), "提示", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return false;
+        }
+
+        private bool TryCopyImageToClipboard(Bitmap bmp, string successMessage)
+        {
+            Exception lastErr = null;
+            for (int i = 0; i < 3; i++)
+            {
+                try
+                {
+                    Clipboard.SetImage(bmp);
+                    MessageBox.Show(this, successMessage, "复制成功", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    return true;
+                }
+                catch (Exception ex)
+                {
+                    lastErr = ex;
+                    System.Threading.Thread.Sleep(50);
+                }
+            }
+            MessageBox.Show(this, "复制图片失败，剪贴板可能被其他程序占用：" + (lastErr != null ? lastErr.Message : "未知错误"), "提示", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return false;
+        }
+
+        private void BtnScanUsage_Click(object sender, EventArgs e)
+        {
+            int count = _cmbMemberCount.SelectedIndex + 1;
+            if (count < 1 || count > 6)
+            {
+                count = 6;
+            }
+            List<string> names = new List<string>();
+            for (int i = 0; i < count; i++)
+            {
+                string raw = _memberNameBoxes[i].Text.Trim();
+                names.Add(string.IsNullOrEmpty(raw) ? (i == 0 ? "车头" : "成员" + (i + 1)) : raw);
+            }
+
+            DateTime today = DateTime.Today;
+            DateTime monthStart = new DateTime(today.Year, today.Month, 1);
+
+            using (UsageScanDialog dlg = new UsageScanDialog(_agyBrainDir, monthStart, today, names, 0))
+            {
+                if (this.Icon != null)
+                {
+                    dlg.Icon = this.Icon;
+                }
+                DialogResult dr = dlg.ShowDialog(this);
+                if (!string.IsNullOrWhiteSpace(dlg.SelectedBrainDir))
+                {
+                    _agyBrainDir = dlg.SelectedBrainDir;
+                }
+                if (dr == DialogResult.OK && dlg.ShouldApplyToMember)
+                {
+                    int idx = dlg.SelectedMemberIndex;
+                    if (idx >= 0 && idx < 6)
+                    {
+                        _memberCostBoxes[idx].Text = dlg.SelectedTotalCostUsd.ToString("F2", CultureInfo.InvariantCulture);
+                        PerformCalculation(false);
+                    }
+                }
+            }
+        }
+
         private void BtnCopyBill_Click(object sender, EventArgs e)
         {
             if (!EnsureLatestValidResult())
@@ -2090,8 +2204,26 @@ namespace GoogleAiSplitter
                 return;
             }
             string text = ExportService.BuildGroupChatText(_lastResult);
-            Clipboard.SetText(text);
-            MessageBox.Show("群发账单已复制到剪贴板，可直接粘贴发送到微信或 QQ 群。", "复制成功", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            TryCopyTextToClipboard(text, "群发账单已复制到剪贴板，可直接粘贴发送到微信或 QQ 群。");
+        }
+
+        private void BtnCopyPng_Click(object sender, EventArgs e)
+        {
+            if (!EnsureLatestValidResult())
+            {
+                return;
+            }
+            try
+            {
+                using (Bitmap bmp = ExportService.RenderBillBitmap(_lastResult))
+                {
+                    TryCopyImageToClipboard(bmp, "PNG 账单长图已复制到剪贴板，可直接按 Ctrl+V 粘贴发送到微信或 QQ 群。");
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, "渲染账单图片失败：" + ex.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
         }
 
         private void BtnExportPng_Click(object sender, EventArgs e)

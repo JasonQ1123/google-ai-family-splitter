@@ -58,6 +58,7 @@ namespace GoogleAiSplitter
             cfg.WaiveLeaderFixedFee = false;
             cfg.EnableLeaderSubsidy = false;
             cfg.LeaderSubsidyPerMemberCny = 5.00m;
+            cfg.AgyBrainDir = "";
             cfg.Members = new List<MemberInput>();
             for (int i = 0; i < 6; i++)
             {
@@ -67,22 +68,15 @@ namespace GoogleAiSplitter
             return cfg;
         }
 
-        public static AppConfig Load()
+        public static AppConfig ParseConfigJson(string json)
         {
+            if (string.IsNullOrWhiteSpace(json))
+            {
+                return CreateDefault();
+            }
+
             try
             {
-                string path = GetConfigFilePath();
-                if (!File.Exists(path))
-                {
-                    return CreateDefault();
-                }
-
-                string json = File.ReadAllText(path, Encoding.UTF8);
-                if (string.IsNullOrWhiteSpace(json))
-                {
-                    return CreateDefault();
-                }
-
                 JavaScriptSerializer serializer = new JavaScriptSerializer();
                 AppConfig cfg = serializer.Deserialize<AppConfig>(json);
                 if (cfg == null)
@@ -98,6 +92,10 @@ namespace GoogleAiSplitter
                 {
                     cfg.ExchangeRate = 7.25m;
                 }
+                if (cfg.AgyBrainDir == null)
+                {
+                    cfg.AgyBrainDir = "";
+                }
                 if (cfg.Members == null)
                 {
                     cfg.Members = new List<MemberInput>();
@@ -108,6 +106,25 @@ namespace GoogleAiSplitter
                     cfg.Members.Add(new MemberInput(idx == 0 ? "车头" : string.Format("成员{0}", idx + 1), 0m));
                 }
                 return cfg;
+            }
+            catch
+            {
+                return CreateDefault();
+            }
+        }
+
+        public static AppConfig Load()
+        {
+            try
+            {
+                string path = GetConfigFilePath();
+                if (!File.Exists(path))
+                {
+                    return CreateDefault();
+                }
+
+                string json = File.ReadAllText(path, Encoding.UTF8);
+                return ParseConfigJson(json);
             }
             catch
             {

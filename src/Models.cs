@@ -140,6 +140,7 @@ namespace GoogleAiSplitter
         public bool WaiveLeaderFixedFee { get; set; }
         public bool EnableLeaderSubsidy { get; set; }
         public decimal LeaderSubsidyPerMemberCny { get; set; }
+        public string AgyBrainDir { get; set; }
         public List<MemberInput> Members { get; set; }
 
         public AppConfig()
@@ -154,6 +155,7 @@ namespace GoogleAiSplitter
             WaiveLeaderFixedFee = false;
             EnableLeaderSubsidy = false;
             LeaderSubsidyPerMemberCny = 5.00m;
+            AgyBrainDir = "";
             Members = new List<MemberInput>();
         }
     }

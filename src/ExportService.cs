@@ -93,11 +93,11 @@ namespace GoogleAiSplitter
             sb.AppendLine(string.Format("合计校验：¥{0:F2}（${1:F2}） | 全车 agy 总成本：${2:F2}", res.SumTotalCny, res.SumTotalUsd, res.TotalAgyCostUsd));
             if (isPro)
             {
-                sb.AppendLine("依据说明：依据 Google 官方限额说明 (support.google.com/gemini/answer/16275805)，以 Plus 档 $4.99 锚定为网页端固定底费，Pro 档增量算力 ($15.00) 按 CC Switch 估算成本 (Cost) 分摊。");
+                sb.AppendLine("依据说明：依据 Google 官方限额说明 (support.google.com/gemini/answer/16275805)，以 Plus 档 $4.99 锚定为网页端固定底费，Pro 档增量算力 ($15.00) 按 agy 估算成本 (Cost) 分摊（支持本机日志扫描或 CC Switch）。");
             }
             else
             {
-                sb.AppendLine("依据说明：依据 Google 官方限额说明 (support.google.com/gemini/answer/16275805)，以 Pro 档 $19.99 锚定为网页端固定底费，Ultra 增量算力按 CC Switch 估算成本 (Cost) 分摊。");
+                sb.AppendLine("依据说明：依据 Google 官方限额说明 (support.google.com/gemini/answer/16275805)，以 Pro 档 $19.99 锚定为网页端固定底费，Ultra 增量算力按 agy 估算成本 (Cost) 分摊（支持本机日志扫描或 CC Switch）。");
             }
             return sb.ToString();
         }
@@ -176,9 +176,9 @@ namespace GoogleAiSplitter
         }
 
         /// <summary>
-        /// 使用 GDI+ 渲染卡片式高清 PNG 账单长图（宽 980px）。
+        /// 使用 GDI+ 渲染卡片式高清 PNG 账单长图（宽 980px），并返回位图对象（调用方负责 Dispose）。
         /// </summary>
-        public static void ExportBillPng(CalculationResult res, string filePath)
+        public static Bitmap RenderBillBitmap(CalculationResult res)
         {
             if (res == null)
             {
@@ -211,7 +211,8 @@ namespace GoogleAiSplitter
             int footerHeight = 116;
             int totalHeight = headerHeight + 22 + kpiHeight + 22 + tableHeight + (noticeBlockHeight > 0 ? 16 + noticeBlockHeight : 0) + 20 + footerHeight + 24;
 
-            using (Bitmap bmp = new Bitmap(width, totalHeight))
+            Bitmap bmp = new Bitmap(width, totalHeight);
+            try
             {
                 bmp.SetResolution(96f, 96f);
                 using (Graphics g = Graphics.FromImage(bmp))
@@ -429,20 +430,36 @@ namespace GoogleAiSplitter
                         g.DrawRectangle(footBorder, footRect);
                         string footerContent = isPro
                             ? "分账依据与注意事项：\r\n" +
-                              "1. 官方依据：依据 Google 帮助文档 (support.google.com/gemini/answer/16275805)，以 Plus 档 $4.99 锚定为网页端固定底费，Pro 增量算力 ($15.00) 按 CC Switch 统计的估算成本 (Cost) 分摊。\r\n" +
-                              "2. 对账提醒：以 CC Switch「用量统计」中 Antigravity 的估算成本 (Cost) 为准，不按总 Token 数算；2TB 共享网盘建议每人不超过 260GB。\r\n" +
+                              "1. 官方依据：依据 Google 帮助文档 (support.google.com/gemini/answer/16275805)，以 Plus 档 $4.99 锚定为网页端固定底费，Pro 增量算力 ($15.00) 按 agy 估算成本 (Cost) 分摊（支持本机日志扫描或 CC Switch）。\r\n" +
+                              "2. 对账提醒：以本机日志扫描或 CC Switch 统计的 Antigravity 估算成本 (Cost) 为准，不按总 Token 数算；2TB 共享网盘建议每人不超过 260GB。\r\n" +
                               "3. 安全红线：务必使用小号/备用号上车，严禁非法反代或高频恶意脚本，避免触发 Google 家庭组连坐封号；换组有 12 个月冷却期。"
                             : "分账依据与注意事项：\r\n" +
-                              "1. 官方依据：依据 Google 帮助文档 (support.google.com/gemini/answer/16275805)，以 Pro 档 $19.99 锚定为网页端固定底费，Ultra 增量算力按 CC Switch 统计的估算成本 (Cost) 分摊。\r\n" +
-                              "2. 对账提醒：以 CC Switch「用量统计」中 Antigravity 的估算成本 (Cost) 为准，不按总 Token 数算；共享网盘建议每人不超过 650GB。\r\n" +
+                              "1. 官方依据：依据 Google 帮助文档 (support.google.com/gemini/answer/16275805)，以 Pro 档 $19.99 锚定为网页端固定底费，Ultra 增量算力按 agy 估算成本 (Cost) 分摊（支持本机日志扫描或 CC Switch）。\r\n" +
+                              "2. 对账提醒：以本机日志扫描或 CC Switch 统计的 Antigravity 估算成本 (Cost) 为准，不按总 Token 数算；共享网盘建议每人不超过 650GB。\r\n" +
                               "3. 安全红线：务必使用小号/备用号上车，严禁非法反代或高频恶意脚本，避免触发 Google 家庭组连坐封号；换组有 12 个月冷却期。";
                         RectangleF textBounds = new RectangleF(margin + 14, y + 12, tableWidth - 28, footerHeight - 20);
                         g.DrawString(footerContent, fontFoot, footText, textBounds);
                     }
                 }
 
-                bmp.Save(filePath, ImageFormat.Png);
+                return bmp;
                 }
+            }
+            catch
+            {
+                bmp.Dispose();
+                throw;
+            }
+        }
+
+        /// <summary>
+        /// 使用 GDI+ 渲染并保存卡片式高清 PNG 账单长图（宽 980px）。
+        /// </summary>
+        public static void ExportBillPng(CalculationResult res, string filePath)
+        {
+            using (Bitmap bmp = RenderBillBitmap(res))
+            {
+                bmp.Save(filePath, ImageFormat.Png);
             }
         }
 

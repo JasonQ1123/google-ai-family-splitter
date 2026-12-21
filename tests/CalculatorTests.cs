@@ -27,6 +27,9 @@ namespace GoogleAiSplitter.Tests
             RunTest("TestActualTotalCnyScaling", TestActualTotalCnyScaling);
             RunTest("TestExchangeRateJsonParsers", TestExchangeRateJsonParsers);
             RunTest("TestExportsCsvAndPng", TestExportsCsvAndPng);
+            RunTest("TestUsageScannerParsingAndFiltering", TestUsageScannerParsingAndFiltering);
+            RunTest("TestRenderBillBitmap", TestRenderBillBitmap);
+            RunTest("TestConfigStoreParseAndFallback", TestConfigStoreParseAndFallback);
 
             Console.WriteLine("================================================");
             Console.WriteLine(string.Format("测试完成：通过 {0} 项，失败 {1} 项。", _passed, _failed));
@@ -378,6 +381,105 @@ namespace GoogleAiSplitter.Tests
                     // 忽略临时清理错误
                 }
             }
+        }
+
+        private static void TestUsageScannerParsingAndFiltering()
+        {
+            string tempDir = Path.Combine(Path.GetTempPath(), "google_ai_splitter_scan_" + Guid.NewGuid().ToString("N"));
+            string conv1Dir = Path.Combine(tempDir, "11111111-aaaa-bbbb-cccc-000000000001", ".system_generated", "logs");
+            string conv2Dir = Path.Combine(tempDir, "22222222-aaaa-bbbb-cccc-000000000002", ".system_generated", "logs");
+            Directory.CreateDirectory(conv1Dir);
+            Directory.CreateDirectory(conv2Dir);
+
+            try
+            {
+                // 会话 1：包含 2 条范围内有效记录 + 1 条范围外记录 + 1 条无 token 行 + 1 条损坏 JSON 行
+                string[] lines1 = new string[]
+                {
+                    "{\"type\":\"USER_INPUT\",\"created_at\":\"2026-12-10T04:00:00Z\",\"content\":\"hi\"}",
+                    "{\"type\":\"PLANNER_RESPONSE\",\"input_tokens\":123, broken",
+                    "{\"type\":\"PLANNER_RESPONSE\",\"created_at\":\"2026-12-10T04:01:00Z\",\"model\":\"claude-sonnet-5-5-medium\",\"input_tokens\":1000000,\"output_tokens\":100000,\"cache_read_tokens\":0}",
+                    "{\"type\":\"PLANNER_RESPONSE\",\"created_at\":\"2026-12-12T04:02:00Z\",\"model\":\"gemini-4-carbon-medium\",\"input_tokens\":1000000,\"output_tokens\":0,\"cache_read_tokens\":1000000}",
+                    "{\"type\":\"PLANNER_RESPONSE\",\"created_at\":\"2026-11-15T04:00:00Z\",\"model\":\"claude-opus-4\",\"input_tokens\":500000,\"output_tokens\":500000,\"cache_read_tokens\":0}"
+                };
+                File.WriteAllLines(Path.Combine(conv1Dir, "transcript.jsonl"), lines1, new UTF8Encoding(false));
+
+                // 会话 2：只有范围外记录，不应出现在结果中
+                string[] lines2 = new string[]
+                {
+                    "{\"type\":\"PLANNER_RESPONSE\",\"created_at\":\"2026-10-01T04:00:00Z\",\"model\":\"gemini-4-neon-high\",\"input_tokens\":200000,\"output_tokens\":10000,\"cache_read_tokens\":0}"
+                };
+                File.WriteAllLines(Path.Combine(conv2Dir, "transcript.jsonl"), lines2, new UTF8Encoding(false));
+
+                UsageScanResult scan = UsageScanner.ScanDirectory(tempDir, new DateTime(2026, 12, 1), new DateTime(2026, 12, 31));
+                AssertTrue(scan.ScannedFileCount == 2, "应扫描 2 个 transcript.jsonl 文件");
+                AssertTrue(scan.Conversations.Count == 1, "日期过滤后应仅剩 1 个活跃会话");
+                AssertTrue(scan.SkippedLineCount == 1, "应容错跳过 1 条损坏 JSON 行");
+
+                ConversationUsageSummary c1 = scan.Conversations[0];
+                AssertTrue(c1.RequestCount == 2, "会话1范围内应有 2 条有效调用");
+                AssertTrue(c1.InputTokens == 2000000L, "输入 Token 累加应为 2,000,000");
+                AssertTrue(c1.OutputTokens == 100000L, "输出 Token 累加应为 100,000");
+                AssertTrue(c1.CacheReadTokens == 1000000L, "缓存 Token 累加应为 1,000,000");
+                AssertEqualStr("claude-sonnet-5-5-medium", c1.PrimaryModel, "主要模型应为成本最高的模型");
+
+                // Sonnet: 1M*3.00 + 0.1M*15.00 = 4.50; Carbon(Flash): 1M*0.30 + 1M*0.075 = 0.375; 合计 = 4.875
+                AssertEqual(4.8750m, scan.TotalCostUsd, "总估算成本应精确匹配单价表计算");
+
+                string report = UsageScanner.BuildPersonalUsageReport("张三", new DateTime(2026, 12, 1), new DateTime(2026, 12, 31), scan.Conversations);
+                AssertTrue(report.Contains("张三") && report.Contains("$4.88") && report.Contains("纯本地只读扫描"), "个人对账单应包含成员名、成本与扫描来源说明");
+            }
+            finally
+            {
+                try
+                {
+                    Directory.Delete(tempDir, true);
+                }
+                catch
+                {
+                    // 忽略临时清理错误
+                }
+            }
+        }
+
+        private static void TestRenderBillBitmap()
+        {
+            CalculationRequest req = new CalculationRequest();
+            req.Tier = PlanTier.Pro;
+            req.PaymentDate = new DateTime(2026, 12, 15);
+            req.ExchangeRate = 7.20m;
+            req.Members = new List<MemberInput>
+            {
+                new MemberInput("车头", 10m),
+                new MemberInput("成员2", 5m)
+            };
+
+            CalculationResult res = Calculator.Calculate(req);
+            using (Bitmap bmp = ExportService.RenderBillBitmap(res))
+            {
+                AssertTrue(bmp != null, "RenderBillBitmap 不应返回 null");
+                AssertTrue(bmp.Width == 980, "账单位图宽度应为 980px");
+                AssertTrue(bmp.Height > 400, "账单位图高度应大于 400px");
+            }
+        }
+
+        private static void TestConfigStoreParseAndFallback()
+        {
+            AppConfig valid = ConfigStore.ParseConfigJson(
+                "{\"Tier\":\"Pro\",\"MemberCount\":4,\"ExchangeRate\":7.18,\"AgyBrainDir\":\"D:\\\\brain\",\"Members\":[{\"Name\":\"A\",\"AgyCostUsd\":12.5}]}");
+            AssertEqualStr("Pro", valid.Tier, "应正确解析档位");
+            AssertTrue(valid.MemberCount == 4, "应正确解析人数");
+            AssertEqual(7.18m, valid.ExchangeRate, "应正确解析汇率");
+            AssertEqualStr("D:\\brain", valid.AgyBrainDir, "应正确解析自定义日志目录");
+            AssertTrue(valid.Members.Count == 6, "成员列表应自动补齐至 6 项");
+
+            AppConfig outOfRange = ConfigStore.ParseConfigJson("{\"MemberCount\":99,\"ExchangeRate\":-1}");
+            AssertTrue(outOfRange.MemberCount == 6, "越界人数应自动修正为 6");
+            AssertEqual(7.25m, outOfRange.ExchangeRate, "非正汇率应自动修正为 7.25");
+
+            AppConfig corrupted = ConfigStore.ParseConfigJson("{not-valid-json");
+            AssertTrue(corrupted.MemberCount == 6, "损坏 JSON 应安全回退默认配置");
+            AssertEqualStr("", corrupted.AgyBrainDir, "默认日志目录应为空字符串");
         }
     }
 }

@@ -35,13 +35,16 @@ $CoreSources = @(
     (Join-Path $RootDir "src\ExchangeRateService.cs"),
     (Join-Path $RootDir "src\ExportService.cs"),
     (Join-Path $RootDir "src\DocsContent.cs"),
-    (Join-Path $RootDir "src\ConfigStore.cs")
+    (Join-Path $RootDir "src\ConfigStore.cs"),
+    (Join-Path $RootDir "src\UsageScanner.cs")
 )
 
 $AppSources = $CoreSources + @(
     (Join-Path $RootDir "src\UiControls.cs"),
+    (Join-Path $RootDir "src\UsageScanDialog.cs"),
     (Join-Path $RootDir "src\MainForm.cs"),
-    (Join-Path $RootDir "src\Program.cs")
+    (Join-Path $RootDir "src\Program.cs"),
+    (Join-Path $RootDir "src\AssemblyInfo.cs")
 )
 
 $TestSources = $CoreSources + @(

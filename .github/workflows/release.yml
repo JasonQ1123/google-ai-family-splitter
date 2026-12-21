@@ -1,0 +1,57 @@
+name: Build & Release
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - 'v*'
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build and run unit tests
+        shell: pwsh
+        run: powershell -ExecutionPolicy Bypass -File build.ps1
+
+      - name: Generate SHA256 checksum
+        shell: pwsh
+        run: |
+          $exePath = "dist/GoogleAI拼车分账计算器.exe"
+          $hash = (Get-FileHash -Path $exePath -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  GoogleAI拼车分账计算器.exe" | Out-File -FilePath "dist/SHA256SUMS.txt" -Encoding utf8
+          Get-Content "dist/SHA256SUMS.txt"
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: GoogleAI-Family-Splitter-Windows
+          path: |
+            dist/GoogleAI拼车分账计算器.exe
+            dist/SHA256SUMS.txt
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag "dist/GoogleAI拼车分账计算器.exe" "dist/SHA256SUMS.txt" --clobber
+          } else {
+            gh release create $tag "dist/GoogleAI拼车分账计算器.exe" "dist/SHA256SUMS.txt" --title $tag --generate-notes
+          }
