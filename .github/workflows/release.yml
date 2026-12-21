@@ -42,6 +42,26 @@ jobs:
             dist/GoogleAI拼车分账计算器.exe
             dist/SHA256SUMS.txt
 
+      - name: Extract release notes from CHANGELOG
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          $notesFile = "dist/RELEASE_NOTES.md"
+          if (Test-Path "CHANGELOG.md") {
+            $raw = Get-Content "CHANGELOG.md" -Raw -Encoding utf8
+            $escaped = [regex]::Escape($tag)
+            $pattern = "(?ms)^##\s+\[$escaped\][^\r\n]*\r?\n(.*?)(?=^##\s+\[|\z)"
+            $match = [regex]::Match($raw, $pattern)
+            if ($match.Success) {
+              $body = $match.Groups[1].Value.Trim()
+              if (-not [string]::IsNullOrWhiteSpace($body)) {
+                $body | Out-File -FilePath $notesFile -Encoding utf8
+                Write-Host "Extracted release notes for $tag from CHANGELOG.md"
+              }
+            }
+          }
+
       - name: Publish GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
         shell: pwsh
@@ -49,9 +69,18 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           $tag = $env:GITHUB_REF_NAME
+          $notesFile = "dist/RELEASE_NOTES.md"
+          $hasNotes = (Test-Path $notesFile) -and (-not [string]::IsNullOrWhiteSpace((Get-Content $notesFile -Raw -Encoding utf8)))
           gh release view $tag *> $null
           if ($LASTEXITCODE -eq 0) {
             gh release upload $tag "dist/GoogleAI拼车分账计算器.exe" "dist/SHA256SUMS.txt" --clobber
+            if ($hasNotes) {
+              gh release edit $tag --notes-file $notesFile
+            }
           } else {
-            gh release create $tag "dist/GoogleAI拼车分账计算器.exe" "dist/SHA256SUMS.txt" --title $tag --generate-notes
+            if ($hasNotes) {
+              gh release create $tag "dist/GoogleAI拼车分账计算器.exe" "dist/SHA256SUMS.txt" --title $tag --notes-file $notesFile
+            } else {
+              gh release create $tag "dist/GoogleAI拼车分账计算器.exe" "dist/SHA256SUMS.txt" --title $tag --generate-notes
+            }
           }
