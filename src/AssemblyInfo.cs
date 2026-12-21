@@ -6,7 +6,7 @@ using System.Runtime.InteropServices;
 [assembly: AssemblyConfiguration("")]
 [assembly: AssemblyCompany("Google AI Family Splitter")]
 [assembly: AssemblyProduct("Google AI 家庭组拼车分账计算器")]
-[assembly: AssemblyCopyright("Copyright © 2026 JasonQ1123 (MIT-NC License)")]
+[assembly: AssemblyCopyright("Copyright © 2026 JasonQ1123 (MITNC-1.0)")]
 [assembly: AssemblyTrademark("")]
 [assembly: AssemblyCulture("")]
 
